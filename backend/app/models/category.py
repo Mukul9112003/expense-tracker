@@ -1,7 +1,6 @@
 
 from datetime import datetime
 from typing import TYPE_CHECKING
-
 if TYPE_CHECKING:
     from app.models.user import User
     from app.models.expense import Expense
@@ -55,10 +54,12 @@ class Category(Base):
         back_populates="categories"
     )
 
+    
     expenses: Mapped[list["Expense"]] = relationship(
-        back_populates="category",
-        primaryjoin=lambda: and_(
-        Category.category_id == foreign(Expense.category_id),
-        Category.user_id == Expense.user_id
-    )
-    )
+    "Expense",
+    back_populates="category",
+    primaryjoin="and_(foreign(Expense.category_id) == Category.category_id, "
+                "Expense.user_id == Category.user_id"
+                ")"
+)
+

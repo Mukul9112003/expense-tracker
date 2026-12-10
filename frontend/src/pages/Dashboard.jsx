@@ -1,0 +1,340 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "../services/api";
+import "./Dashboard.css";
+
+function Dashboard() {
+ const [showExpenseModal, setShowExpenseModal] = useState(false); 
+  const [total, setTotal] = useState(0);
+  const [expenses, setExpenses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState([]);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryMessage, setCategoryMessage] = useState("");
+  const [expenseData, setExpenseData] = useState({
+    category_id: "",
+    amount: "",
+    expense_date: "",
+    note: "",
+  });
+
+  const [expenseMessage, setExpenseMessage] = useState("");
+  const [expenseLoading, setExpenseLoading] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [navigate]);
+  
+async function fetchDashboard() {
+  try {
+    const [totalResponse, expenseResponse, categoryResponse] =
+      await Promise.all([
+        api.get("/expenses/total"),
+        api.get("/expenses/"),
+        api.get("/categories/"),
+      ]);
+
+    setTotal(Number(totalResponse.data.total_expenses));
+    setExpenses(expenseResponse.data);
+    setCategories(categoryResponse.data);
+
+    console.log("Categories:", categoryResponse.data);
+  } catch (error) {
+    if (error.response?.status === 401) {
+      sessionStorage.removeItem("access_token");
+      navigate("/login");
+    } else {
+      console.error("Dashboard loading failed:", error);
+    }
+  } finally {
+    setLoading(false);
+  }
+}
+async function handleDeleteExpense(expenseId) {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this expense?",
+  );
+
+  if (!confirmed) return;
+
+  try {
+    await api.delete(`/expenses/${expenseId}`);
+
+    // Refresh dashboard data
+    const [totalResponse, expenseResponse] = await Promise.all([
+      api.get("/expenses/total"),
+      api.get("/expenses/"),
+    ]);
+
+    setTotal(Number(totalResponse.data.total_expenses));
+    setExpenses(expenseResponse.data);
+  } catch (error) {
+    console.error("Delete expense failed:", error);
+    alert(error.response?.data?.detail || "Could not delete expense.");
+  }
+}
+  async function handleAddExpense(event) {
+    event.preventDefault();
+    setExpenseMessage("");
+    setExpenseLoading(true);
+
+    try {
+      await api.post("/expenses/", {
+        ...expenseData,
+        category_id: Number(expenseData.category_id),
+        amount: Number(expenseData.amount),
+      });
+
+      setExpenseMessage("Expense added successfully!");
+      setShowExpenseModal(false);  
+      setExpenseData({
+        category_id: "",
+        amount: "",
+        expense_date: "",
+        note: "",
+      });
+
+      // Refresh dashboard data
+      const [totalResponse, expenseResponse] = await Promise.all([
+        api.get("/expenses/total"),
+        api.get("/expenses/"),
+      ]);
+
+      setTotal(Number(totalResponse.data.total_expenses));
+      setExpenses(expenseResponse.data);
+    } catch (error) {
+      setExpenseMessage(
+        error.response?.data?.detail || "Could not add expense.",
+      );
+    } finally {
+      setExpenseLoading(false);
+    }
+  }
+  function handleExpenseChange(event) {
+    setExpenseData({
+      ...expenseData,
+      [event.target.name]: event.target.value,
+    });
+  }
+  async function handleCreateCategory(event) {
+    event.preventDefault();
+    setCategoryMessage("");
+
+    try {
+      const response = await api.post("/categories/", {
+        name: categoryName,
+      });
+
+      setCategories([...categories, response.data]);
+      setCategoryName("");
+      setCategoryMessage("Category created successfully!");
+    } catch (error) {
+      setCategoryMessage(
+        error.response?.data?.detail || "Could not create category.",
+      );
+    }
+  }
+function handleLogout() {
+  sessionStorage.removeItem("access_token");
+  navigate("/login", { replace: true });
+}
+  if (loading) {
+    return <p className="dashboard-loading">Loading dashboard...</p>;
+  }
+
+  
+return (
+  <div className="dashboard">
+    <aside className="sidebar">
+      <h2>₹ ExpenseFlow</h2>
+      <nav>
+        <a href="/dashboard" className="active">
+          Dashboard
+        </a>
+      </nav>
+      <button onClick={handleLogout}>Logout</button>
+    </aside>
+
+    <main className="dashboard-main">
+      <header className="dashboard-header">
+        <div>
+          <h1>Good evening!</h1>
+          <p>Here's your financial overview.</p>
+        </div>
+        <button
+          className="primary-button"
+          onClick={() => setShowExpenseModal(true)}
+        >
+          + Add Expense
+        </button>
+      </header>
+
+      <div className="summary-grid">
+        <section className="summary-card">
+          <p>Total Spending</p>
+          <h2>
+            ₹{" "}
+            {total.toLocaleString("en-IN", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </h2>
+        </section>
+
+        <section className="count-card">
+          <p>Total Transactions</p>
+          <h2>{expenses.length}</h2>
+        </section>
+      </div>
+
+      <div className="dashboard-grid">
+        <section className="expenses-section">
+          <div className="section-heading">
+            <div>
+              <h2>Recent Transactions</h2>
+              <p>Your latest spending activity</p>
+            </div>
+            <span>{expenses.length} records</span>
+          </div>
+
+          {expenses.length === 0 ? (
+            <p className="empty-state">No expenses recorded yet.</p>
+          ) : (
+            <div className="expense-list">
+              {expenses.slice(0, 5).map((expense) => (
+                <div className="expense-item" key={expense.expense_id}>
+                  <div className="expense-info">
+                    <strong>{expense.note || "Expense"}</strong>
+                    <p>{expense.expense_date}</p>
+                  </div>
+
+                  <strong className="expense-amount">
+                    ₹{" "}
+                    {Number(expense.amount).toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </strong>
+
+                  <button
+                    className="delete-expense-btn"
+                    onClick={() => handleDeleteExpense(expense.expense_id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="categories-section">
+          <div className="section-heading">
+            <div>
+              <h2>Categories</h2>
+              <p>Organize your spending</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleCreateCategory} className="category-form">
+            <input
+              type="text"
+              placeholder="New category..."
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+              required
+            />
+            <button type="submit">Add</button>
+          </form>
+
+          {categoryMessage && <p>{categoryMessage}</p>}
+
+          <div className="category-list">
+            {categories.map((category) => (
+              <span key={category.category_id}>{category.name}</span>
+            ))}
+          </div>
+        </section>
+      </div>
+    </main>
+
+    {showExpenseModal && (
+      <div className="modal-overlay" onClick={() => setShowExpenseModal(false)}>
+        <div
+          className="expense-modal"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="modal-header">
+            <h2>Add New Expense</h2>
+            <button type="button" onClick={() => setShowExpenseModal(false)}>
+              ×
+            </button>
+          </div>
+
+          <form onSubmit={handleAddExpense}>
+            <label>Category</label>
+            <select
+              name="category_id"
+              value={expenseData.category_id}
+              onChange={handleExpenseChange}
+              required
+            >
+              <option value="">Select category</option>
+              {categories.map((category) => (
+                <option key={category.category_id} value={category.category_id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+
+            <label>Amount (₹)</label>
+            <input
+              type="number"
+              name="amount"
+              placeholder="Enter amount"
+              min="0.01"
+              step="0.01"
+              value={expenseData.amount}
+              onChange={handleExpenseChange}
+              required
+            />
+
+            <label>Expense Date</label>
+            <input
+              type="date"
+              name="expense_date"
+              value={expenseData.expense_date}
+              onChange={handleExpenseChange}
+              required
+            />
+
+            <label>Note (Optional)</label>
+            <input
+              type="text"
+              name="note"
+              placeholder="e.g. Lunch with friends"
+              maxLength="255"
+              value={expenseData.note}
+              onChange={handleExpenseChange}
+            />
+
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={expenseLoading}
+            >
+              {expenseLoading ? "Saving..." : "Save Expense"}
+            </button>
+          </form>
+
+          {expenseMessage && <p>{expenseMessage}</p>}
+        </div>
+      </div>
+    )}
+  </div>
+);
+
+}
+
+export default Dashboard;
