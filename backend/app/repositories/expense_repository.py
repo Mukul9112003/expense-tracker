@@ -16,12 +16,28 @@ class ExpenseRepository:
         )
         return self.db.scalar(statement)
 
-    def get_all(self, user_id: int):
-        statement = (
-            select(Expense)
-            .where(Expense.user_id == user_id)
-            .order_by(Expense.expense_date.desc(), Expense.expense_id.desc())
-        )
+    def get_all(
+    self,
+    user_id: int,
+    category_id: int | None = None,
+    start_date=None,
+    end_date=None,
+    search: str | None = None
+):
+        statement = select(Expense).where(Expense.user_id == user_id)
+
+        if category_id is not None:
+            statement = statement.where(Expense.category_id == category_id)
+
+        if start_date is not None:
+            statement = statement.where(Expense.expense_date >= start_date)
+
+        if end_date is not None:
+            statement = statement.where(Expense.expense_date <= end_date)
+        if search:
+            statement = statement.where(Expense.note.ilike(f"%{search}%"))
+        statement = statement.order_by(Expense.expense_date.desc(),Expense.expense_id.desc())
+
         return list(self.db.scalars(statement).all())
 
     def create(self, expense: Expense):
@@ -38,3 +54,6 @@ class ExpenseRepository:
             Expense.user_id == user_id
         )
         return self.db.scalar(statement)
+    def update(self, expense: Expense):
+        self.db.flush()
+        return expense

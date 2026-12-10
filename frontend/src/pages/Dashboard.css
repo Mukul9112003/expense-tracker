@@ -362,3 +362,23 @@ body {
     flex-wrap: wrap;
   }
 }
+.expense-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.expense-filters input,
+.expense-filters select {
+  padding: 9px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+.expense-filters button {
+  padding: 9px 14px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}

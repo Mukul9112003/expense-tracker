@@ -9,7 +9,12 @@ function Dashboard() {
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
+  const [filterCategory, setFilterCategory] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterStartDate, setFilterStartDate] = useState("");
+  const [filterEndDate, setFilterEndDate] = useState("");
   const [categoryName, setCategoryName] = useState("");
+  const [editingExpenseId, setEditingExpenseId] = useState(null);
   const [categoryMessage, setCategoryMessage] = useState("");
   const [expenseData, setExpenseData] = useState({
     category_id: "",
@@ -51,6 +56,79 @@ async function fetchDashboard() {
     setLoading(false);
   }
 }
+async function handleFilterExpenses() {
+  try {
+    const params = {};
+
+    if (filterCategory) {
+      params.category_id = Number(filterCategory);
+    }
+
+    if (filterStartDate) {
+      params.start_date = filterStartDate;
+    }
+
+    if (filterEndDate) {
+      params.end_date = filterEndDate;
+    }
+    if (searchTerm.trim()) {
+      params.search = searchTerm.trim();
+    }
+    const response = await api.get("/expenses/", { params });
+    setExpenses(response.data);
+  } catch (error) {
+    console.error("Filtering expenses failed:", error);
+    alert(error.response?.data?.detail || "Could not filter expenses.");
+  }
+}
+function handleClearFilters() {
+  setFilterCategory("");
+  setFilterStartDate("");
+  setFilterEndDate("");
+  setSearchTerm("");
+  fetchDashboard();
+}
+function handleExportCSV() {
+  if (expenses.length === 0) {
+    alert("No expenses available to export.");
+    return;
+  }
+
+  const headers = [
+    "Expense ID",
+    "Category ID",
+    "Amount",
+    "Expense Date",
+    "Note",
+  ];
+
+  const rows = expenses.map((expense) => [
+    expense.expense_id,
+    expense.category_id,
+    expense.amount,
+    expense.expense_date,
+    expense.note || "",
+  ]);
+
+  const csvContent = [headers, ...rows]
+    .map((row) =>
+      row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
+    )
+    .join("\n");
+
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "expense_report.csv";
+  link.click();
+
+  URL.revokeObjectURL(url);
+}
 async function handleDeleteExpense(expenseId) {
   const confirmed = window.confirm(
     "Are you sure you want to delete this expense?",
@@ -74,20 +152,42 @@ async function handleDeleteExpense(expenseId) {
     alert(error.response?.data?.detail || "Could not delete expense.");
   }
 }
+const handleEditExpense = (expense) => {
+  setEditingExpenseId(expense.expense_id);
+
+  setExpenseData({
+    category_id: String(expense.category_id),
+    amount: String(expense.amount),
+    expense_date: expense.expense_date,
+    note: expense.note || "",
+  });
+
+  setExpenseMessage("");
+  setShowExpenseModal(true);
+};
   async function handleAddExpense(event) {
     event.preventDefault();
     setExpenseMessage("");
     setExpenseLoading(true);
 
-    try {
-      await api.post("/expenses/", {
-        ...expenseData,
-        category_id: Number(expenseData.category_id),
-        amount: Number(expenseData.amount),
-      });
+    const payload = {
+      ...expenseData,
+      category_id: Number(expenseData.category_id),
+      amount: Number(expenseData.amount),
+    };
 
-      setExpenseMessage("Expense added successfully!");
-      setShowExpenseModal(false);  
+    try {
+      if (editingExpenseId !== null) {
+        await api.put(`/expenses/${editingExpenseId}`, payload);
+        setExpenseMessage("Expense updated successfully!");
+      } else {
+        await api.post("/expenses/", payload);
+        setExpenseMessage("Expense added successfully!");
+      }
+
+      setShowExpenseModal(false);
+      setEditingExpenseId(null);
+
       setExpenseData({
         category_id: "",
         amount: "",
@@ -95,17 +195,10 @@ async function handleDeleteExpense(expenseId) {
         note: "",
       });
 
-      // Refresh dashboard data
-      const [totalResponse, expenseResponse] = await Promise.all([
-        api.get("/expenses/total"),
-        api.get("/expenses/"),
-      ]);
-
-      setTotal(Number(totalResponse.data.total_expenses));
-      setExpenses(expenseResponse.data);
+      await fetchDashboard();
     } catch (error) {
       setExpenseMessage(
-        error.response?.data?.detail || "Could not add expense.",
+        error.response?.data?.detail || "Could not save expense.",
       );
     } finally {
       setExpenseLoading(false);
@@ -164,7 +257,17 @@ return (
         </div>
         <button
           className="primary-button"
-          onClick={() => setShowExpenseModal(true)}
+          onClick={() => {
+            setEditingExpenseId(null);
+            setExpenseData({
+              category_id: "",
+              amount: "",
+              expense_date: "",
+              note: "",
+            });
+            setExpenseMessage("");
+            setShowExpenseModal(true);
+          }}
         >
           + Add Expense
         </button>
@@ -197,7 +300,40 @@ return (
             </div>
             <span>{expenses.length} records</span>
           </div>
+          <div className="expense-filters">
+            <input
+              type="text"
+              placeholder="Search expenses..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+            <select
+              value={filterCategory}
+              onChange={(event) => setFilterCategory(event.target.value)}
+            >
+              <option value="">All Categories</option>
+              {categories.map((category) => (
+                <option key={category.category_id} value={category.category_id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
 
+            <input
+              type="date"
+              value={filterStartDate}
+              onChange={(event) => setFilterStartDate(event.target.value)}
+            />
+
+            <input
+              type="date"
+              value={filterEndDate}
+              onChange={(event) => setFilterEndDate(event.target.value)}
+            />
+            <button onClick={handleExportCSV}>Export CSV</button>
+            <button onClick={handleFilterExpenses}>Apply</button>
+            <button onClick={handleClearFilters}>Clear</button>
+          </div>
           {expenses.length === 0 ? (
             <p className="empty-state">No expenses recorded yet.</p>
           ) : (
@@ -222,6 +358,9 @@ return (
                     onClick={() => handleDeleteExpense(expense.expense_id)}
                   >
                     Delete
+                  </button>
+                  <button onClick={() => handleEditExpense(expense)}>
+                    Edit
                   </button>
                 </div>
               ))}
