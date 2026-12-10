@@ -99,3 +99,9 @@ class ExpenseService:
         except Exception:
             self.db.rollback()
             raise
+    def get_monthly_summary(self, user_id: int):
+        return self.expense_repository.get_monthly_summary(user_id)
+
+
+    def get_category_summary(self, user_id: int):
+        return self.expense_repository.get_category_summary(user_id)

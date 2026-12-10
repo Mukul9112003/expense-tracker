@@ -2,7 +2,19 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import "./Dashboard.css";
-
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  PieChart,
+  Pie,
+  Cell,
+  Legend,
+} from "recharts";
 function Dashboard() {
  const [showExpenseModal, setShowExpenseModal] = useState(false); 
   const [total, setTotal] = useState(0);
@@ -16,6 +28,8 @@ function Dashboard() {
   const [categoryName, setCategoryName] = useState("");
   const [editingExpenseId, setEditingExpenseId] = useState(null);
   const [categoryMessage, setCategoryMessage] = useState("");
+  const [monthlySummary, setMonthlySummary] = useState([]);
+  const [categorySummary, setCategorySummary] = useState([]);
   const [expenseData, setExpenseData] = useState({
     category_id: "",
     amount: "",
@@ -33,16 +47,25 @@ function Dashboard() {
   
 async function fetchDashboard() {
   try {
-    const [totalResponse, expenseResponse, categoryResponse] =
-      await Promise.all([
-        api.get("/expenses/total"),
-        api.get("/expenses/"),
-        api.get("/categories/"),
-      ]);
+    const [
+      totalResponse,
+      expenseResponse,
+      categoryResponse,
+      monthlyResponse,
+      categorySummaryResponse,
+    ] = await Promise.all([
+      api.get("/expenses/total"),
+      api.get("/expenses/"),
+      api.get("/categories/"),
+      api.get("/expenses/summary/monthly"),
+      api.get("/expenses/summary/category"),
+    ]);
 
     setTotal(Number(totalResponse.data.total_expenses));
     setExpenses(expenseResponse.data);
     setCategories(categoryResponse.data);
+    setMonthlySummary(monthlyResponse.data);
+    setCategorySummary(categorySummaryResponse.data);
 
     console.log("Categories:", categoryResponse.data);
   } catch (error) {
@@ -290,7 +313,52 @@ return (
           <h2>{expenses.length}</h2>
         </section>
       </div>
+      <div className="analytics-grid">
+        <section className="analytics-card">
+          <h2>Monthly Spending</h2>
 
+          <ResponsiveContainer width="100%" height={280}>
+            <BarChart data={monthlySummary}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="month" />
+              <YAxis />
+              <Tooltip />
+              <Bar dataKey="total" fill="#6366f1" />
+            </BarChart>
+          </ResponsiveContainer>
+        </section>
+
+        <section className="analytics-card">
+          <h2>Category-wise Spending</h2>
+
+          <ResponsiveContainer width="100%" height={280}>
+            <PieChart>
+              <Pie
+                data={categorySummary}
+                dataKey="total"
+                nameKey="category"
+                cx="50%"
+                cy="50%"
+                outerRadius={90}
+                label
+              >
+                {categorySummary.map((entry, index) => (
+                  <Cell
+                    key={entry.category}
+                    fill={
+                      ["#6366f1", "#14b8a6", "#f59e0b", "#ec4899", "#8b5cf6"][
+                        index % 5
+                      ]
+                    }
+                  />
+                ))}
+              </Pie>
+              <Tooltip />
+              <Legend />
+            </PieChart>
+          </ResponsiveContainer>
+        </section>
+      </div>
       <div className="dashboard-grid">
         <section className="expenses-section">
           <div className="section-heading">

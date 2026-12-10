@@ -104,3 +104,19 @@ def update_expense(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error)
         )
+@router.get("/summary/monthly")
+def get_monthly_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    service = ExpenseService(db)
+    return service.get_monthly_summary(current_user.user_id)
+
+
+@router.get("/summary/category")
+def get_category_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    service = ExpenseService(db)
+    return service.get_category_summary(current_user.user_id)

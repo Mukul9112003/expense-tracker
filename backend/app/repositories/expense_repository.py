@@ -2,7 +2,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from app.models.expense import Expense
-
+from app.models.category import Category
 
 class ExpenseRepository:
 
@@ -57,3 +57,22 @@ class ExpenseRepository:
     def update(self, expense: Expense):
         self.db.flush()
         return expense
+    def get_monthly_summary(self, user_id: int):
+        statement = (
+            select(
+                func.date_format(Expense.expense_date, "%Y-%m").label("month"),func.sum(Expense.amount).label("total")).where(Expense.user_id == user_id).group_by(func.date_format(Expense.expense_date, "%Y-%m")).order_by(func.date_format(Expense.expense_date, "%Y-%m"))
+                )
+
+        return [
+            {"month": row.month, "total": float(row.total)}
+            for row in self.db.execute(statement)
+        ]
+
+
+    def get_category_summary(self, user_id: int):
+        statement = (
+        select(Category.name.label("category"),func.sum(Expense.amount).label("total")).join(Category, Expense.category_id == Category.category_id).where(Expense.user_id == user_id).group_by(Category.category_id, Category.name).order_by(func.sum(Expense.amount).desc()))
+        return [
+            {"category": row.category, "total": float(row.total)}
+            for row in self.db.execute(statement)
+        ]
