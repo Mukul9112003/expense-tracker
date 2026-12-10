@@ -17,3 +17,6 @@ class UserRepository:
         self.db.add(user)
         self.db.flush()
         return user
+    def get_by_id(self, user_id: int):
+        statement = select(User).where(User.user_id == user_id)
+        return self.db.scalar(statement)

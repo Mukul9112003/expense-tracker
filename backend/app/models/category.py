@@ -11,9 +11,10 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     UniqueConstraint,
-    func
+    func,
+    and_
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship,foreign
 
 from app.db.base import Base
 
@@ -55,5 +56,9 @@ class Category(Base):
     )
 
     expenses: Mapped[list["Expense"]] = relationship(
-        back_populates="category"
+        back_populates="category",
+        primaryjoin=lambda: and_(
+        Category.category_id == foreign(Expense.category_id),
+        Category.user_id == Expense.user_id
+    )
     )
